@@ -1,0 +1,24 @@
+# Personalização do Olauncher
+
+Base upstream: `tanujnotes/Olauncher`, commit `480d8973193f3e6d46144fcd57a809b69775aa83`. A implementação está sendo publicada no fork `douglasmarquezini/Olauncher`, branch `main`.
+
+## Pet da tela inicial
+
+A integração está em `app/src/main/java/app/olauncher/ui/HomePetView.kt` e é criada pela `HomeFragment`. Os quatro sprites com fundo transparente e canvas consistente em proporção 3:4 ficam em `app/src/main/res/drawable-nodpi/`:
+
+- `pet_idle.png`
+- `pet_walk_1.png`
+- `pet_walk_2.png`
+- `pet_sit.png`
+
+Na transferência inicial, os PNGs são representados por arquivos `.png.b64` UTF-8; o workflow os decodifica antes da compilação, faz commit dos PNGs reais na `main` e remove os `.b64`. Assim, o primeiro checkout limpo e os builds seguintes contêm/empacotam os assets reais sem depender do workspace local. A vista ocupa 72 × 96 dp, ajusta os sprites proporcionalmente e os alinha à base. As referências são resolvidas em runtime, portanto arquivos ausentes não quebram a compilação; sem sprites, o pet permanece oculto. Caminha horizontalmente, alterna quadros a cada 250 ms, muda direção nas bordas e pausa por 3–6 s. O pet é o único alvo de toque/arraste; toques fora dele continuam para a Home. Os callbacks param ao pausar/destruir a vista, e a margem inferior considera os insets da navegação do sistema.
+
+## Fundo e compatibilidade
+
+`HomeAmbientBackgroundView.kt` usa gradientes sólidos distintos: dia entre 06:00 e 17:59 e noite entre 18:00 e 05:59, pelo horário local do dispositivo. A view só é ativada quando `prefs.dailyWallpaper` indica que o Olauncher está gerenciando o wallpaper diário. Com essa opção desligada, ela fica `GONE`, sem sobrepor nem tonalizar o wallpaper personalizado do usuário. A imagem de wallpaper do sistema não é escrita nem substituída por esse componente.
+
+A integração de fundo e pet é feita por views adicionadas à `mainLayout`; os gestos e listeners existentes permanecem. O identificador segue `app.olauncher`; o build `debug` upstream acrescenta `.debug` via `applicationIdSuffix`, sem alterar a identidade da variante release. O pet usa lifecycle observer e ViewCompat (dependência core já existente).
+
+## APK de CI
+
+`.github/workflows/build-apk.yml` roda em push para `main`, `master` e `custom/pet-dynamic-wallpaper`, em pull request para `main`/`master` ou manualmente. Configura Java 17 e Android SDK 36, restaura os sprites se necessário, executa `./gradlew assembleDebug`, verifica e publica `app/build/outputs/apk/debug/app-debug.apk` como artefato `Olauncher-Custom-Pet-APK` por 14 dias. A etapa que grava assets só executa em push para `main` e só quando existem `.png.b64`, evitando commits repetidos/loops; o `GITHUB_TOKEN` não dispara recursivamente o workflow. A configuração upstream não define product flavors; se forem adicionados, o caminho de saída precisará ser revisto.
