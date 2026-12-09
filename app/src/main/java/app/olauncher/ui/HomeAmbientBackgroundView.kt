@@ -13,8 +13,8 @@ import androidx.lifecycle.LifecycleOwner
 import java.util.Calendar
 
 /**
- * Solid time-of-day background, enabled only while Olauncher owns the daily wallpaper setting.
- * When that setting is off, the user's system wallpaper remains completely unobscured.
+ * Optional, opaque time-of-day overlay for the launcher surface. It does not write or
+ * otherwise modify Android's system wallpaper; GONE reveals the wallpaper underneath.
  */
 class HomeAmbientBackgroundView(context: Context) : View(context), DefaultLifecycleObserver {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -23,6 +23,9 @@ class HomeAmbientBackgroundView(context: Context) : View(context), DefaultLifecy
     private var resumed = false
     private var lastHour = -1
     private var enabled = false
+
+    /** Reports overlay visibility and the current day/night palette for foreground contrast. */
+    var onAppearanceChanged: ((enabled: Boolean, isDay: Boolean) -> Unit)? = null
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -43,14 +46,16 @@ class HomeAmbientBackgroundView(context: Context) : View(context), DefaultLifecy
         visibility = GONE
     }
 
-    /** Called by HomeFragment on resume because this preference can change in Settings. */
-    fun setEnabledForManagedWallpaper(value: Boolean) {
+    /** This preference is deliberately separate from the daily wallpaper worker. */
+    fun setEnabledForAmbientBackground(value: Boolean) {
         enabled = value
         visibility = if (value) VISIBLE else GONE
         if (!value) {
             handler.removeCallbacks(refresh)
             lastHour = -1
+            onAppearanceChanged?.invoke(false, false)
         } else {
+            updateGradient(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
             scheduleIfReady()
         }
     }
@@ -95,15 +100,13 @@ class HomeAmbientBackgroundView(context: Context) : View(context), DefaultLifecy
     }
 
     private fun updateGradient(hour: Int) {
-        val (top, bottom) = if (hour in DAY_START until DAY_END) {
-            DAY_TOP to DAY_BOTTOM
-        } else {
-            NIGHT_TOP to NIGHT_BOTTOM
-        }
+        val isDay = hour in DAY_START until DAY_END
+        val (top, bottom) = if (isDay) DAY_TOP to DAY_BOTTOM else NIGHT_TOP to NIGHT_BOTTOM
         paint.shader = LinearGradient(
             0f, 0f, 0f, height.coerceAtLeast(1).toFloat(), top, bottom, Shader.TileMode.CLAMP
         )
         invalidate()
+        onAppearanceChanged?.invoke(enabled, isDay)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -119,7 +122,7 @@ class HomeAmbientBackgroundView(context: Context) : View(context), DefaultLifecy
     companion object {
         private const val DAY_START = 6
         private const val DAY_END = 18
-        // Opaque, fixed day/night gradients; no translucent tint is applied to user wallpapers.
+        // Bright daytime colors pair with dark text; night colors pair with light text.
         private val DAY_TOP = 0xFF63B9D5.toInt()
         private val DAY_BOTTOM = 0xFFFFD18A.toInt()
         private val NIGHT_TOP = 0xFF172B52.toInt()

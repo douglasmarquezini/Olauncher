@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -72,11 +74,14 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
         deviceManager = context?.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
 
-        // Show the solid gradient only while Olauncher owns the daily wallpaper setting;
-        // with that setting off, leave the user's system wallpaper entirely untouched.
+        // This separate, opt-in overlay never calls the system wallpaper API. GONE reveals
+        // the wallpaper already underneath the transparent launcher window.
         val ambientBackground = HomeAmbientBackgroundView(requireContext())
         this.ambientBackground = ambientBackground
-        ambientBackground.setEnabledForManagedWallpaper(prefs.dailyWallpaper)
+        ambientBackground.onAppearanceChanged = { enabled, isDay ->
+            updateAmbientTextContrast(enabled, isDay)
+        }
+        ambientBackground.setEnabledForAmbientBackground(prefs.ambientBackground)
         binding.mainLayout.addView(
             ambientBackground,
             0,
@@ -95,11 +100,33 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     override fun onResume() {
         super.onResume()
-        ambientBackground?.setEnabledForManagedWallpaper(prefs.dailyWallpaper)
+        ambientBackground?.setEnabledForAmbientBackground(prefs.ambientBackground)
         populateHomeScreen(false)
         viewModel.isOlauncherDefault()
         if (prefs.showStatusBar) showStatusBar()
         else hideStatusBar()
+    }
+
+    private val ambientTextOriginalColors = mutableMapOf<TextView, ColorStateList>()
+
+    private fun updateAmbientTextContrast(enabled: Boolean, isDay: Boolean) {
+        val homeTextViews = listOf(
+            binding.clock, binding.date, binding.tvScreenTime, binding.firstRunTips,
+            binding.setDefaultLauncher, binding.homeApp1, binding.homeApp2, binding.homeApp3,
+            binding.homeApp4, binding.homeApp5, binding.homeApp6, binding.homeApp7, binding.homeApp8
+        )
+        if (enabled) {
+            val color = if (isDay) Color.BLACK else Color.WHITE
+            homeTextViews.forEach { textView ->
+                if (!ambientTextOriginalColors.containsKey(textView)) {
+                    ambientTextOriginalColors[textView] = textView.textColors
+                }
+                textView.setTextColor(color)
+            }
+        } else {
+            ambientTextOriginalColors.forEach { (textView, colors) -> textView.setTextColor(colors) }
+            ambientTextOriginalColors.clear()
+        }
     }
 
     override fun onClick(view: View) {
@@ -738,6 +765,8 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     }
 
     override fun onDestroyView() {
+        ambientBackground?.onAppearanceChanged = null
+        ambientTextOriginalColors.clear()
         ambientBackground = null
         super.onDestroyView()
         _binding = null

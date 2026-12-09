@@ -85,6 +85,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         // Home button for recents feature disabled
         // populateHomeButtonRecents()
         populateWallpaperText()
+        populateAmbientBackgroundText()
         populateAppThemeText()
         populateTextSize()
         populateBoldFont()
@@ -114,6 +115,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.homeAppsNum -> showHomeAppsNumMenu(view)
             R.id.dailyWallpaperUrl -> requireContext().openUrl(prefs.dailyWallpaperUrl)
             R.id.dailyWallpaper -> toggleDailyWallpaperUpdate()
+            R.id.ambientBackground -> toggleAmbientBackground()
             R.id.alignment -> showAlignmentMenu(view)
             R.id.statusBar -> toggleStatusBar()
             R.id.dateTime -> showDateTimeMenu(view)
@@ -183,6 +185,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.screenTimeOnOff.setOnClickListener(this)
         binding.dailyWallpaperUrl.setOnClickListener(this)
         binding.dailyWallpaper.setOnClickListener(this)
+        binding.ambientBackground.setOnClickListener(this)
         binding.alignment.setOnClickListener(this)
         binding.statusBar.setOnClickListener(this)
         binding.dateTime.setOnClickListener(this)
@@ -606,6 +609,18 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
     private fun populateWallpaperText() {
         if (prefs.dailyWallpaper) binding.dailyWallpaper.text = getString(R.string.on)
         else binding.dailyWallpaper.text = getString(R.string.off)
+    }
+
+    private fun populateAmbientBackgroundText() {
+        binding.ambientBackground.text = getString(
+            if (prefs.ambientBackground) R.string.on else R.string.off
+        )
+    }
+
+    private fun toggleAmbientBackground() {
+        prefs.ambientBackground = !prefs.ambientBackground
+        populateAmbientBackgroundText()
+        // HomeFragment applies this preference as soon as it resumes; no wallpaper API is called.
     }
 
     private fun updateHomeBottomAlignment() {
