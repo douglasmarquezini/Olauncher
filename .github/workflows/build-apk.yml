@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   assemble-debug:
@@ -55,43 +55,6 @@ jobs:
           set -o pipefail
           if (( sdkmanager_status != 0 )); then exit "$sdkmanager_status"; fi
           "$sdkmanager_path" --install "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Restore pet sprites from UTF-8-safe assets
-        id: sprites
-        shell: bash
-        run: |
-          set -euo pipefail
-          encoded=0
-          patch_applied=0
-          if [[ -f .github/patches/HomeFragment.patch ]]; then
-            git apply .github/patches/HomeFragment.patch
-            patch_applied=1
-          fi
-          for first in app/src/main/res/drawable-nodpi/*.png.b64.00; do
-            [[ -f "$first" ]] || continue
-            encoded=1
-            prefix="${first%.00}"
-            output="${prefix%.b64}"
-            cat "${prefix}".* | tr -d '\r\n\t ' | base64 --decode > "$output"
-          done
-          echo "encoded=$encoded" >> "$GITHUB_OUTPUT"
-          echo "patch_applied=$patch_applied" >> "$GITHUB_OUTPUT"
-
-      - name: Commit restored source and PNG assets to main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (steps.sprites.outputs.encoded == '1' || steps.sprites.outputs.patch_applied == '1')
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f app/src/main/res/drawable-nodpi/*.png
-          git add app/src/main/java/app/olauncher/ui/HomeFragment.kt
-          git rm -- app/src/main/res/drawable-nodpi/*.png.b64.*
-          git rm -- .github/patches/HomeFragment.patch
-          if ! git diff --cached --quiet; then
-            git commit -m "Restore pet sprite PNG assets"
-            git push origin HEAD:main
-          fi
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace assembleDebug
