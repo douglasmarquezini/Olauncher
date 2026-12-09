@@ -57,7 +57,20 @@ jobs:
           "$sdkmanager_path" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleDebug 2>&1 | tee build-output.log
+
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -f build-output.log ]]; then
+            grep -Ei '(^e: |error:|what went wrong|execution failed|failed to compile|exception is)' build-output.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done || true
+          fi
 
       - name: Verify expected APK path
         run: test -f app/build/outputs/apk/debug/app-debug.apk
