@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   assemble-debug:
@@ -55,19 +55,6 @@ jobs:
           set -o pipefail
           if (( sdkmanager_status != 0 )); then exit "$sdkmanager_status"; fi
           "$sdkmanager_path" --install "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Apply landscape settings fix
-        shell: bash
-        run: |
-          if [[ -f .github/ambient-landscape.patch ]]; then
-            git apply .github/ambient-landscape.patch
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add app/src/main/res/layout-land/fragment_settings.xml
-            git rm .github/ambient-landscape.patch
-            git commit -m 'Add ambient setting to landscape layout'
-            git push origin HEAD:main
-          fi
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace assembleDebug
