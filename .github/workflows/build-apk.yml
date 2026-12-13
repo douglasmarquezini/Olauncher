@@ -67,7 +67,16 @@ jobs:
           "$sdkmanager_path" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleDebug 2>&1 | tee build-diagnostic.log
+          status=${PIPESTATUS[0]}
+          if (( status != 0 )); then
+            python3 -c 'import re; lines=open("build-diagnostic.log", errors="replace").read().splitlines(); matches=[x.strip() for x in lines if re.search(r"(^e: |^error: |^\* What went wrong:|^> .*failed|^> .*error|AAPT: error:|Unresolved reference|^Execution failed for task)",x,re.I)]; [print("::error::"+x.replace("%","%25")[:400]) for x in matches[:15]]'
+          fi
+          exit "$status"
 
       - name: Verify expected APK path
         run: test -f app/build/outputs/apk/debug/app-debug.apk
