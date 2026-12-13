@@ -65,7 +65,7 @@ index 3ca3237..83e4e47 100644
 +            startActivity(preview)
 +        } catch (_: android.content.ActivityNotFoundException) {
 +            try {
-+                startActivity(Intent(Settings.ACTION_LIVE_WALLPAPER_CHOOSER))
++                startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
 +            } catch (_: android.content.ActivityNotFoundException) {
 +                requireContext().showToast(getString(R.string.live_wallpaper_picker_unavailable), Toast.LENGTH_LONG)
 +            }
