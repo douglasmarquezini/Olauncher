@@ -22,6 +22,18 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
+      - name: Apply lock screen proposal for test build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for patch in proposta-tela-bloqueio/parte-*.patch; do
+            git apply --check "$patch"
+            git apply "$patch"
+          done
+          git diff --check
+          python3 -c 'from pathlib import Path; p=Path("app/build.gradle"); s=p.read_text(); a="applicationIdSuffix "+chr(34)+".debug"+chr(34); b="applicationIdSuffix "+chr(34)+".debug.locktest2026"+chr(34); assert s.count(a)==1; p.write_text(s.replace(a,b))'
+          python3 -c 'from pathlib import Path; p=Path("app/src/main/res/values/strings.xml"); s=p.read_text(); a="<string name="+chr(34)+"app_name"+chr(34)+" translatable="+chr(34)+"false"+chr(34)+">Olauncher</string>"; b=a.replace(">Olauncher<",">Olauncher Teste<"); assert s.count(a)==1; p.write_text(s.replace(a,b))'
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
@@ -57,15 +69,31 @@ jobs:
           "$sdkmanager_path" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleDebug 2>&1 | tee build-diagnostic.log
+          status=${PIPESTATUS[0]}
+          if (( status != 0 )); then
+            python3 -c 'import re; lines=open("build-diagnostic.log", errors="replace").read().splitlines(); matches=[x.strip() for x in lines if re.search(r"(^e: |^error: |^\* What went wrong:|^> .*failed|^> .*error|AAPT: error:|Unresolved reference|^Execution failed for task)",x,re.I)]; [print("::error::"+x.replace("%","%25")[:400]) for x in matches[:15]]'
+          fi
+          exit "$status"
 
-      - name: Verify expected APK path
-        run: test -f app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify isolated test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > apk-badging.txt
+          grep -F "package: name='app.olauncher.debug.locktest2026'" apk-badging.txt
+          grep -F "application-label:'Olauncher Teste'" apk-badging.txt
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Olauncher-Custom-Pet-APK
+          name: Olauncher-Teste-Tela-Bloqueio
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

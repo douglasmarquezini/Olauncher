@@ -1,0 +1,77 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 91aa7af..8257fa4 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -102,6 +102,20 @@
+             </intent-filter>
+         </service>
+ 
++
++        <!-- Android's native picker owns preview, destination selection, and activation. -->
++        <service
++            android:name=".wallpaper.LockScreenLiveWallpaperService"
++            android:exported="true"
++            android:label="@string/live_wallpaper_name"
++            android:permission="android.permission.BIND_WALLPAPER">
++            <intent-filter>
++                <action android:name="android.service.wallpaper.WallpaperService" />
++            </intent-filter>
++            <meta-data
++                android:name="android.service.wallpaper"
++                android:resource="@xml/lock_screen_live_wallpaper" />
++        </service>
+     </application>
+ 
+ </manifest>
+\ No newline at end of file
+diff --git a/app/src/main/java/app/olauncher/ui/SettingsFragment.kt b/app/src/main/java/app/olauncher/ui/SettingsFragment.kt
+index 3ca3237..83e4e47 100644
+--- a/app/src/main/java/app/olauncher/ui/SettingsFragment.kt
++++ b/app/src/main/java/app/olauncher/ui/SettingsFragment.kt
+@@ -1,5 +1,6 @@
+ package app.olauncher.ui
+ 
++import android.app.WallpaperManager
+ import android.app.admin.DevicePolicyManager
+ import android.content.ComponentName
+ import android.content.Context
+@@ -116,6 +117,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
+             R.id.dailyWallpaperUrl -> requireContext().openUrl(prefs.dailyWallpaperUrl)
+             R.id.dailyWallpaper -> toggleDailyWallpaperUpdate()
+             R.id.ambientBackground -> toggleAmbientBackground()
++            R.id.lockScreenLiveWallpaper -> openLiveWallpaperPicker()
+             R.id.alignment -> showAlignmentMenu(view)
+             R.id.statusBar -> toggleStatusBar()
+             R.id.dateTime -> showDateTimeMenu(view)
+@@ -186,6 +188,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
+         binding.dailyWallpaperUrl.setOnClickListener(this)
+         binding.dailyWallpaper.setOnClickListener(this)
+         binding.ambientBackground.setOnClickListener(this)
++        binding.lockScreenLiveWallpaper.setOnClickListener(this)
+         binding.alignment.setOnClickListener(this)
+         binding.statusBar.setOnClickListener(this)
+         binding.dateTime.setOnClickListener(this)
+@@ -623,6 +626,23 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
+         // HomeFragment applies this preference as soon as it resumes; no wallpaper API is called.
+     }
+ 
++    /** Opens Android's own live-wallpaper preview; applying it remains an explicit system choice. */
++    private fun openLiveWallpaperPicker() {
++        val service = ComponentName(requireContext(), app.olauncher.wallpaper.LockScreenLiveWallpaperService::class.java)
++        val preview = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
++            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, service
++        )
++        try {
++            startActivity(preview)
++        } catch (_: android.content.ActivityNotFoundException) {
++            try {
++                startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
++            } catch (_: android.content.ActivityNotFoundException) {
++                requireContext().showToast(getString(R.string.live_wallpaper_picker_unavailable), Toast.LENGTH_LONG)
++            }
++        }
++    }
++
+     private fun updateHomeBottomAlignment() {
+         if (viewModel.isOlauncherDefault.value != true) {
+             requireContext().showToast(getString(R.string.please_set_olauncher_as_default_first), Toast.LENGTH_LONG)

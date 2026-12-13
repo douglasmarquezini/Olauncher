@@ -1,0 +1,152 @@
+diff --git a/app/src/main/java/app/olauncher/wallpaper/LockScreenLiveWallpaperService.kt b/app/src/main/java/app/olauncher/wallpaper/LockScreenLiveWallpaperService.kt
+new file mode 100644
+index 0000000..9a7ed7f
+--- /dev/null
++++ b/app/src/main/java/app/olauncher/wallpaper/LockScreenLiveWallpaperService.kt
+@@ -0,0 +1,121 @@
++package app.olauncher.wallpaper
++
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.Handler
++import android.os.Looper
++import android.service.wallpaper.WallpaperService
++import android.view.SurfaceHolder
++import app.olauncher.R
++import java.util.Calendar
++import kotlin.math.sin
++
++/** Optional live wallpaper. Android's wallpaper picker owns all preview and destination choices. */
++class LockScreenLiveWallpaperService : WallpaperService() {
++    override fun onCreateEngine(): Engine = PetWallpaperEngine()
++
++    private inner class PetWallpaperEngine : Engine() {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
++        private val bounds = RectF()
++        private val handler = Handler(Looper.getMainLooper())
++        private val sprites: List<Bitmap> by lazy {
++            listOf(
++                BitmapFactory.decodeResource(resources, R.drawable.pet_idle),
++                BitmapFactory.decodeResource(resources, R.drawable.pet_walk_1),
++                BitmapFactory.decodeResource(resources, R.drawable.pet_walk_2),
++                BitmapFactory.decodeResource(resources, R.drawable.pet_sit)
++            )
++        }
++        private var surfaceWidth = 0
++        private var surfaceHeight = 0
++        private var visible = false
++        private var frame = 0
++        private val drawFrame = object : Runnable {
++            override fun run() {
++                if (!visible) return
++                drawWallpaper()
++                frame++
++                handler.postDelayed(this, FRAME_DELAY_MS)
++            }
++        }
++
++        init {
++            setTouchEventsEnabled(false)
++        }
++
++        override fun onVisibilityChanged(visible: Boolean) {
++            this.visible = visible
++            handler.removeCallbacks(drawFrame)
++            if (visible) handler.post(drawFrame)
++        }
++
++        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
++            super.onSurfaceChanged(holder, format, width, height)
++            surfaceWidth = width
++            surfaceHeight = height
++            if (visible) drawWallpaper()
++        }
++
++        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
++            visible = false
++            handler.removeCallbacks(drawFrame)
++            super.onSurfaceDestroyed(holder)
++        }
++
++        override fun onDestroy() {
++            visible = false
++            handler.removeCallbacks(drawFrame)
++            super.onDestroy()
++        }
++
++        private fun drawWallpaper() {
++            if (surfaceWidth <= 0 || surfaceHeight <= 0) return
++            val canvas = runCatching { surfaceHolder.lockCanvas() }.getOrNull() ?: return
++            try {
++                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
++                val (top, bottom) = if (hour in DAY_START until DAY_END) {
++                    DAY_TOP to DAY_BOTTOM
++                } else {
++                    NIGHT_TOP to NIGHT_BOTTOM
++                }
++                paint.shader = LinearGradient(
++                    0f, 0f, 0f, surfaceHeight.toFloat(), top, bottom, Shader.TileMode.CLAMP
++                )
++                canvas.drawRect(0f, 0f, surfaceWidth.toFloat(), surfaceHeight.toFloat(), paint)
++                paint.shader = null
++
++                // Reuse the app's existing avatar sprites; keep it unobtrusive behind lock UI.
++                val sprite = sprites[(frame / 2) % sprites.size]
++                val height = (surfaceHeight * PET_HEIGHT_FRACTION).coerceAtMost(surfaceWidth * 0.42f)
++                val width = height * sprite.width / sprite.height.toFloat()
++                val travel = surfaceWidth * HORIZONTAL_TRAVEL_FRACTION
++                val phase = frame / FRAMES_PER_SWAY.toFloat()
++                val centerX = surfaceWidth / 2f + sin(phase.toDouble()).toFloat() * travel
++                val bottomY = surfaceHeight - surfaceHeight * BOTTOM_INSET_FRACTION
++                bounds.set(centerX - width / 2f, bottomY - height, centerX + width / 2f, bottomY)
++                canvas.drawBitmap(sprite, null, bounds, paint)
++            } finally {
++                runCatching { surfaceHolder.unlockCanvasAndPost(canvas) }
++            }
++        }
++    }
++
++    private companion object {
++        const val FRAME_DELAY_MS = 240L
++        const val FRAMES_PER_SWAY = 45
++        const val DAY_START = 6
++        const val DAY_END = 18
++        const val PET_HEIGHT_FRACTION = 0.17f
++        const val HORIZONTAL_TRAVEL_FRACTION = 0.10f
++        const val BOTTOM_INSET_FRACTION = 0.07f
++        val DAY_TOP = 0xFF63B9D5.toInt()
++        val DAY_BOTTOM = 0xFFFFD18A.toInt()
++        val NIGHT_TOP = 0xFF172B52.toInt()
++        val NIGHT_BOTTOM = 0xFF080D1D.toInt()
++    }
++}
+diff --git a/app/src/main/res/layout-land/fragment_settings.xml b/app/src/main/res/layout-land/fragment_settings.xml
+index 639442a..2132c60 100644
+--- a/app/src/main/res/layout-land/fragment_settings.xml
++++ b/app/src/main/res/layout-land/fragment_settings.xml
+@@ -296,6 +296,20 @@
+                         android:padding="8dp"
+                         android:text="@string/off" />
+                 </FrameLayout>
++                <TextView
++                    android:id="@+id/lockScreenLiveWallpaper"
++                    style="@style/TextSmall"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:layout_marginTop="8dp"
++                    android:background="?attr/selectableItemBackground"
++                    android:clickable="true"
++                    android:focusable="true"
++                    android:minHeight="48dp"
++                    android:gravity="center_vertical"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/lock_screen_live_wallpaper" />
+ 
+                 <FrameLayout
+                     android:layout_width="match_parent"

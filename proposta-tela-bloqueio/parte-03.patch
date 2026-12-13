@@ -1,0 +1,66 @@
+diff --git a/app/src/main/res/layout/fragment_settings.xml b/app/src/main/res/layout/fragment_settings.xml
+index f773926..654d48b 100644
+--- a/app/src/main/res/layout/fragment_settings.xml
++++ b/app/src/main/res/layout/fragment_settings.xml
+@@ -314,6 +314,20 @@
+                         android:padding="8dp"
+                         android:text="@string/off" />
+                 </FrameLayout>
++                <TextView
++                    android:id="@+id/lockScreenLiveWallpaper"
++                    style="@style/TextSmall"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:layout_marginTop="8dp"
++                    android:background="?attr/selectableItemBackground"
++                    android:clickable="true"
++                    android:focusable="true"
++                    android:minHeight="48dp"
++                    android:gravity="center_vertical"
++                    android:paddingStart="8dp"
++                    android:paddingEnd="8dp"
++                    android:text="@string/lock_screen_live_wallpaper" />
+ 
+                 <FrameLayout
+                     android:layout_width="match_parent"
+diff --git a/app/src/main/res/values-pt-rBR/strings.xml b/app/src/main/res/values-pt-rBR/strings.xml
+index 7cfdedf..7943266 100644
+--- a/app/src/main/res/values-pt-rBR/strings.xml
++++ b/app/src/main/res/values-pt-rBR/strings.xml
+@@ -25,6 +25,11 @@
+     <string name="swipe_up_for_apps">1. Deslize para cima para ver todos os aplicativos\n2. Pressione e segure em qualquer lugar para acessar as configurações</string>
+     <string name="apps_on_home_screen">Aplicativos na tela inicial</string>
+     <string name="daily_wallpaper_update">Novo papel de parede diariamente</string>
++    <string name="ambient_background">Fundo gradiente dia/noite</string>
++    <string name="lock_screen_live_wallpaper">Pré-visualizar papel de parede animado</string>
++    <string name="live_wallpaper_name">Companheiro animado do Olauncher</string>
++    <string name="live_wallpaper_description">Cores diurnas e noturnas com o personagem do Olauncher. Escolha onde aplicar na prévia do sistema.</string>
++    <string name="live_wallpaper_picker_unavailable">O seletor de papel de parede do sistema não está disponível neste aparelho.</string>
+     <string name="left">Esquerda</string>
+     <string name="right">Direita</string>
+     <string name="center">Centro</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index c7e0c43..2b4cccc 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -53,6 +53,10 @@
+     <string name="apps_on_home_screen">Apps on home screen</string>
+     <string name="daily_wallpaper_update">Daily new wallpaper</string>
+     <string name="ambient_background">Day/night gradient background</string>
++    <string name="lock_screen_live_wallpaper">Preview animated wallpaper</string>
++    <string name="live_wallpaper_name">Olauncher animated companion</string>
++    <string name="live_wallpaper_description">Day/night colors with the Olauncher companion character. Choose where to apply it in the system preview.</string>
++    <string name="live_wallpaper_picker_unavailable">The system wallpaper picker is unavailable on this device.</string>
+     <string name="left">Left</string>
+     <string name="right">Right</string>
+     <string name="center">Center</string>
+diff --git a/app/src/main/res/xml/lock_screen_live_wallpaper.xml b/app/src/main/res/xml/lock_screen_live_wallpaper.xml
+new file mode 100644
+index 0000000..ac8f669
+--- /dev/null
++++ b/app/src/main/res/xml/lock_screen_live_wallpaper.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
++    android:description="@string/live_wallpaper_description"
++    android:thumbnail="@mipmap/ic_launcher" />
